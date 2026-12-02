@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Audio Capture",
+  "description": "Захват любого аудио из вкладки (стриминг, HLS, MP3 и др.) и склейка в один WAV-файл без перекодирования.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabCapture", "offscreen", "storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Запись звука вкладки"
+  }
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>Запись звука вкладки</h1>
+    <div id="status" class="status">Готово</div>
+    <div id="timer" class="timer">00:00:00</div>
+    <div id="info" class="info"></div>
+
+    <label class="row">
+      Формат файла
+      <select id="format">
+        <option value="s16">WAV 16 бит (компактнее)</option>
+        <option value="f32">WAV 32-bit float (макс. качество)</option>
+      </select>
+    </label>
+
+    <div class="btns">
+      <button id="start" class="primary">● Начать запись</button>
+      <button id="stop">■ Стоп (отрезок)</button>
+    </div>
+    <div class="btns">
+      <button id="save">Сохранить в файл</button>
+      <button id="reset" class="danger">Очистить</button>
+    </div>
+
+    <div id="error" class="error"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>
