@@ -48,6 +48,15 @@ select {
   padding: 4px;
 }
 
+.row.check {
+  justify-content: flex-start;
+  margin-bottom: 10px;
+}
+
+.row.check input {
+  accent-color: #b3261e;
+}
+
 .btns {
   display: flex;
   gap: 8px;

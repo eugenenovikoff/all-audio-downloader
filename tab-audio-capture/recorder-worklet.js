@@ -1,14 +1,22 @@
 class CaptureProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
-    this.format = (options.processorOptions && options.processorOptions.format) || 's16';
+    const opts = (options && options.processorOptions) || {};
+    this.format = opts.format || 's16';
+    this.gate = !!opts.gate;
+    this.active = !this.gate;
     this.index = 0;
     this.pendingL = [];
     this.pendingR = [];
     this.pendingFrames = 0;
     this.chunkFrames = sampleRate;
+    this.preRollL = [];
+    this.preRollR = [];
+    this.preRollFrames = 0;
+    this.preRollMax = Math.round(sampleRate * 0.5);
+    this.threshold = 0.004;
     this.port.onmessage = (e) => {
-      if (e.data && e.data.type === 'FLUSH') this.flush(true);
+      if (e.data && e.data.type === 'FLUSH' && this.active) this.flush(true);
     };
   }
 
@@ -26,12 +34,42 @@ class CaptureProcessor extends AudioWorkletProcessor {
     outL.set(inL);
     if (outR) outR.set(inR);
 
+    if (!this.active) {
+      this.stashPreRoll(inL, inR);
+      if (peakOf(inL, inR) >= this.threshold) {
+        this.active = true;
+        this.port.postMessage({ type: 'GATE', active: true });
+        this.emitPreRoll();
+      }
+      return true;
+    }
+
     this.pendingL.push(new Float32Array(inL));
     this.pendingR.push(new Float32Array(inR));
     this.pendingFrames += inL.length;
 
     if (this.pendingFrames >= this.chunkFrames) this.flush(false);
     return true;
+  }
+
+  stashPreRoll(l, r) {
+    this.preRollL.push(new Float32Array(l));
+    this.preRollR.push(new Float32Array(r));
+    this.preRollFrames += l.length;
+    while (this.preRollFrames - this.preRollL[0].length > this.preRollMax) {
+      this.preRollFrames -= this.preRollL[0].length;
+      this.preRollL.shift();
+      this.preRollR.shift();
+    }
+  }
+
+  emitPreRoll() {
+    while (this.preRollL.length) {
+      this.pendingL.push(this.preRollL.shift());
+      this.pendingR.push(this.preRollR.shift());
+    }
+    this.pendingFrames += this.preRollFrames;
+    this.preRollFrames = 0;
   }
 
   flush(final) {
@@ -56,6 +94,21 @@ class CaptureProcessor extends AudioWorkletProcessor {
       [lbuf, rbuf]
     );
   }
+}
+
+function peakOf(l, r) {
+  let peak = 0;
+  for (let i = 0; i < l.length; i++) {
+    const a = l[i] < 0 ? -l[i] : l[i];
+    if (a > peak) peak = a;
+  }
+  if (r !== l) {
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i] < 0 ? -r[i] : r[i];
+      if (a > peak) peak = a;
+    }
+  }
+  return peak;
 }
 
 function concatF32(chunks) {

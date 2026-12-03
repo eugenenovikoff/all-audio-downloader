@@ -13,6 +13,7 @@ function sendState() {
       target: 'background',
       type: 'STATE_UPDATE',
       recording: !!current,
+      waiting: !!(current && current.waiting),
       segments: segments.length,
       duration,
       sampleRate,
@@ -77,7 +78,7 @@ async function clearChunks() {
   });
 }
 
-async function start(streamId, format) {
+async function start(streamId, format, gate) {
   if (current) throw new Error('Запись уже идёт — нажмите «Стоп», чтобы завершить текущий отрезок.');
 
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -105,16 +106,25 @@ async function start(streamId, format) {
     numberOfInputs: 1,
     numberOfOutputs: 1,
     outputChannelCount: [2],
-    processorOptions: { format }
+    processorOptions: { format, gate: !!gate }
   });
-  node.port.onmessage = (e) => onChunk(segmentId, e.data);
+  node.port.onmessage = (e) => {
+    if (e.data && e.data.type === 'GATE') {
+      const seg = segments[segmentId];
+      if (seg) seg.waiting = false;
+      if (current && current.segmentId === segmentId) current.waiting = false;
+      sendState();
+    } else {
+      onChunk(segmentId, e.data);
+    }
+  };
 
   const source = audioCtx.createMediaStreamSource(stream);
   source.connect(node);
   node.connect(audioCtx.destination);
 
-  segments.push({ id: segmentId, sampleRate: audioCtx.sampleRate, frames: 0, format });
-  current = { stream, source, node, segmentId };
+  segments.push({ id: segmentId, sampleRate: audioCtx.sampleRate, frames: 0, format, waiting: !!gate });
+  current = { stream, source, node, segmentId, waiting: !!gate };
 
   stream.getAudioTracks()[0].addEventListener('ended', () => {
     if (current && current.stream === stream) stopSegment();
@@ -128,6 +138,7 @@ async function onChunk(segmentId, data) {
   if (!seg) return;
   seg.frames += data.frames;
   totalFrames += data.frames;
+  if (seg.frames > 0) seg.waiting = false;
   try {
     await putChunk(`${segmentId}:${String(data.index).padStart(10, '0')}`, data.left, data.right);
   } catch (err) {
@@ -138,7 +149,7 @@ async function onChunk(segmentId, data) {
 
 function stopSegment() {
   if (!current) return;
-  const { stream, source, node } = current;
+  const { stream, source, node, segmentId } = current;
   try {
     node.port.postMessage({ type: 'FLUSH' });
   } catch (e) {}
@@ -149,7 +160,10 @@ function stopSegment() {
       node.disconnect();
     } catch (e) {}
     stream.getTracks().forEach((t) => t.stop());
-  }, 100);
+    const last = segments[segments.length - 1];
+    if (last && last.id === segmentId && last.frames === 0) segments.pop();
+    sendState();
+  }, 300);
   sendState();
 }
 
@@ -299,7 +313,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (!msg || msg.target !== 'offscreen') return;
   (async () => {
     try {
-      if (msg.type === 'START') await start(msg.streamId, msg.format === 'f32' ? 'f32' : 's16');
+      if (msg.type === 'START') await start(msg.streamId, msg.format === 'f32' ? 'f32' : 's16', !!msg.gate);
       else if (msg.type === 'STOP_SEGMENT') stopSegment();
       else if (msg.type === 'SAVE') await save();
       else if (msg.type === 'RESET') await reset();

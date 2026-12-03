@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-let state = { recording: false, segments: 0, duration: 0, sampleRate: 48000, error: null };
+let state = { recording: false, waiting: false, segments: 0, duration: 0, sampleRate: 48000, error: null };
 
 function fmtTime(sec) {
   sec = Math.floor(sec);
@@ -10,28 +10,44 @@ function fmtTime(sec) {
 }
 
 function render() {
-  $('status').textContent = state.recording ? '● Идёт запись' : state.segments ? 'Пауза — отрезки склеятся' : 'Готово';
-  $('status').classList.toggle('on', !!state.recording);
+  const rec = state.recording;
+  $('status').textContent = rec
+    ? state.waiting
+      ? '● Запись активна — жду звук…'
+      : '● Идёт запись'
+    : state.segments
+      ? '⏸ Пауза — отрезки будут склеены'
+      : 'Готово';
+  $('status').classList.toggle('on', !!rec);
   $('timer').textContent = fmtTime(state.duration || 0);
   const parts = [];
   if (state.segments) parts.push(`отрезков: ${state.segments}`);
   if (state.sampleRate) parts.push(`${(state.sampleRate / 1000).toFixed(1)} кГц`);
   $('info').textContent = parts.join(' · ');
-  $('start').disabled = !!state.recording;
-  $('stop').disabled = !state.recording;
+  $('start').textContent = rec ? '● Идёт запись…' : state.segments ? '▶ Продолжить запись' : '● Начать запись';
+  $('start').disabled = !!rec;
+  $('stop').disabled = !rec;
   $('save').disabled = !state.segments;
   $('reset').disabled = !state.segments;
-  $('format').disabled = !!state.recording;
+  $('format').disabled = !!rec;
   $('error').textContent = state.error || '';
 }
 
-async function refresh() {
+async function restoreSettings() {
   try {
-    const res = await chrome.runtime.sendMessage({ type: 'GET_STATE' });
-    if (res) state = res;
+    const saved = await chrome.storage.local.get(['format', 'gate']);
+    if (saved.format === 'f32' || saved.format === 's16') $('format').value = saved.format;
+    if (typeof saved.gate === 'boolean') $('gate').checked = saved.gate;
   } catch (e) {}
-  render();
 }
+
+$('format').addEventListener('change', () => {
+  chrome.storage.local.set({ format: $('format').value }).catch(() => {});
+});
+
+$('gate').addEventListener('change', () => {
+  chrome.storage.local.set({ gate: $('gate').checked }).catch(() => {});
+});
 
 $('start').addEventListener('click', async () => {
   $('error').textContent = '';
@@ -41,7 +57,8 @@ $('start').addEventListener('click', async () => {
       target: 'offscreen',
       type: 'START',
       streamId,
-      format: $('format').value
+      format: $('format').value,
+      gate: $('gate').checked
     });
   } catch (e) {
     $('error').textContent =
@@ -66,5 +83,14 @@ $('reset').addEventListener('click', async () => {
   setTimeout(refresh, 300);
 });
 
+async function refresh() {
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'GET_STATE' });
+    if (res) state = res;
+  } catch (e) {}
+  render();
+}
+
+restoreSettings();
 refresh();
 setInterval(refresh, 500);
