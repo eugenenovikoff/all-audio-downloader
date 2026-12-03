@@ -1,5 +1,5 @@
 body {
-  width: 280px;
+  width: 320px;
   margin: 0;
   padding: 12px;
   font: 13px/1.4 system-ui, sans-serif;
@@ -39,15 +39,6 @@ h1 {
   margin-bottom: 10px;
 }
 
-select {
-  flex: 1;
-  background: #2b2d33;
-  color: inherit;
-  border: 1px solid #44464e;
-  border-radius: 6px;
-  padding: 4px;
-}
-
 .row.check {
   justify-content: flex-start;
   margin-bottom: 10px;
@@ -55,6 +46,15 @@ select {
 
 .row.check input {
   accent-color: #b3261e;
+}
+
+select {
+  flex: 1;
+  background: #2b2d33;
+  color: inherit;
+  border: 1px solid #44464e;
+  border-radius: 6px;
+  padding: 4px;
 }
 
 .btns {
@@ -95,4 +95,47 @@ button.danger {
   color: #ff8a80;
   white-space: pre-wrap;
   min-height: 16px;
+}
+
+.sep {
+  border-top: 1px solid #33353c;
+  margin: 10px 0;
+}
+
+.sectitle {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.media-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #2b2d33;
+}
+
+.media-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.media-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-meta {
+  color: #9a9aa2;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-dl {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  font-size: 12px;
 }

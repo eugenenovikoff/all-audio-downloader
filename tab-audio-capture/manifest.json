@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Tab Audio Capture",
-  "description": "Захват любого аудио из вкладки (стриминг, HLS, MP3 и др.) и склейка в один WAV-файл без перекодирования.",
-  "version": "1.0.0",
+  "description": "Захват любого аудио из вкладки (стриминг, HLS, MP3 и др.), склейка в один WAV и скачивание оригинальных аудиофайлов и HLS-потоков из сети.",
+  "version": "1.1.0",
   "minimum_chrome_version": "116",
-  "permissions": ["tabCapture", "offscreen", "storage"],
+  "permissions": ["tabCapture", "offscreen", "storage", "webRequest", "downloads"],
+  "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js"
   },

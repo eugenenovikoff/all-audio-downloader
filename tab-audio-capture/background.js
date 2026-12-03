@@ -10,6 +10,8 @@ async function ensureOffscreen() {
   });
 }
 
+importScripts('sniffer.js');
+
 const FORWARD_TYPES = new Set(['START', 'STOP_SEGMENT', 'SAVE', 'RESET']);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -20,13 +22,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   }
 
+  if (msg.type === 'SAVE_AS') {
+    chrome.downloads.download({ url: msg.url, filename: msg.filename, saveAs: true }, () => {
+      const err = chrome.runtime.lastError;
+      sendResponse({ ok: !err, error: err ? err.message : null });
+    });
+    return true;
+  }
+
   if (FORWARD_TYPES.has(msg.type)) {
     sendResponse({ ok: true });
     ensureOffscreen()
       .then(() => chrome.runtime.sendMessage(msg).catch(() => {}))
       .catch((err) => {
         chrome.storage.session.set({
-          recorderState: { recording: false, segments: 0, duration: 0, error: err.message }
+          recorderState: { recording: false, waiting: false, segments: 0, duration: 0, error: err.message }
         }).catch(() => {});
       });
     return;
@@ -37,10 +47,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .get('recorderState')
       .then((data) => {
         sendResponse(
-          data.recorderState || { recording: false, segments: 0, duration: 0, sampleRate: 48000, error: null }
+          data.recorderState || {
+            recording: false,
+            waiting: false,
+            segments: 0,
+            duration: 0,
+            sampleRate: 48000,
+            error: null
+          }
         );
       })
-      .catch(() => sendResponse({ recording: false, segments: 0, duration: 0, sampleRate: 48000, error: null }));
+      .catch(() =>
+        sendResponse({ recording: false, waiting: false, segments: 0, duration: 0, sampleRate: 48000, error: null })
+      );
     return true;
   }
 

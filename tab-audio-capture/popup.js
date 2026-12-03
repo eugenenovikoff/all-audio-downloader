@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 let state = { recording: false, waiting: false, segments: 0, duration: 0, sampleRate: 48000, error: null };
+let mediaList = [];
+let activeTabId = null;
 
 function fmtTime(sec) {
   sec = Math.floor(sec);
@@ -7,6 +9,25 @@ function fmtTime(sec) {
   const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
   const s = String(sec % 60).padStart(2, '0');
   return `${h}:${m}:${s}`;
+}
+
+function esc(s) {
+  return String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
+}
+
+function fmtSize(n) {
+  if (!n) return '';
+  const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return ` · ${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
 }
 
 function render() {
@@ -31,6 +52,56 @@ function render() {
   $('reset').disabled = !state.segments;
   $('format').disabled = !!rec;
   $('error').textContent = state.error || '';
+}
+
+function renderMedia(progress, hlsError) {
+  const listEl = $('mediaList');
+  $('mediaEmpty').style.display = mediaList.length ? 'none' : 'block';
+
+  let html = '';
+  for (let i = 0; i < mediaList.length; i++) {
+    const e = mediaList[i];
+    const meta = e.kind === 'hls' ? 'HLS-плейлист' : esc(e.contentType || 'аудио');
+    html += `
+      <div class="media-item">
+        <div class="media-text">
+          <div class="media-name" title="${esc(e.url)}">${esc(e.name)}</div>
+          <div class="media-meta">${meta}${fmtSize(e.size)}</div>
+        </div>
+        <button class="media-dl" data-i="${i}">${e.kind === 'hls' ? '⬇ склеить' : '⬇ оригинал'}</button>
+      </div>`;
+  }
+  listEl.innerHTML = html;
+
+  if (progress) {
+    $('mediaError').textContent = `Склейка HLS: скачано ${progress.done} из ${progress.total} сегментов…`;
+  } else if (hlsError) {
+    $('mediaError').textContent = hlsError;
+  } else {
+    $('mediaError').textContent = '';
+  }
+}
+
+async function refreshMedia() {
+  try {
+    if (activeTabId == null) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      activeTabId = tab ? tab.id : null;
+    }
+    if (activeTabId == null) return;
+    const res = await chrome.runtime.sendMessage({ type: 'GET_SNIFFED', tabId: activeTabId });
+    if (!res) return;
+    mediaList = res.list || [];
+    renderMedia(res.hlsProgress, res.hlsError);
+  } catch (e) {}
+}
+
+async function refresh() {
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'GET_STATE' });
+    if (res) state = res;
+  } catch (e) {}
+  render();
 }
 
 async function restoreSettings() {
@@ -83,14 +154,17 @@ $('reset').addEventListener('click', async () => {
   setTimeout(refresh, 300);
 });
 
-async function refresh() {
-  try {
-    const res = await chrome.runtime.sendMessage({ type: 'GET_STATE' });
-    if (res) state = res;
-  } catch (e) {}
-  render();
-}
+$('mediaList').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-i]');
+  if (!btn) return;
+  const entry = mediaList[+btn.dataset.i];
+  if (!entry) return;
+  if (entry.kind === 'hls') chrome.runtime.sendMessage({ type: 'DL_HLS', url: entry.url });
+  else chrome.runtime.sendMessage({ type: 'DL_MEDIA', url: entry.url, filename: entry.name });
+});
 
 restoreSettings();
 refresh();
+refreshMedia();
 setInterval(refresh, 500);
+setInterval(refreshMedia, 1000);

@@ -294,13 +294,32 @@ async function save() {
 
   const blob = new Blob([wav], { type: 'audio/wav' });
   const url = URL.createObjectURL(blob);
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `tab-audio-${stamp}.wav`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const filename = `tab-audio-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.wav`;
+
+  const savedViaApi = await new Promise((resolve) => {
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(false);
+      }
+    }, 20000);
+    chrome.runtime.sendMessage({ target: 'background', type: 'SAVE_AS', url, filename }, (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve(!!(res && res.ok));
+    });
+  });
+
+  if (!savedViaApi) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 
   segments = [];
