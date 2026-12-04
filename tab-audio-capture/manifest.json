@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "NEA | Audio Grabber",
+  "description": "Захват любого аудио из вкладки (стриминг, HLS, MP3 и др.), склейка в один WAV и скачивание оригинальных аудиофайлов и HLS-потоков из сети.",
+  "version": "1.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabCapture", "offscreen", "storage", "webRequest", "downloads"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "NEA | Audio Grabber"
+  }
+}

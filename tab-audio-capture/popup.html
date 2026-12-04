@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>NEA | Audio Grabber</h1>
+    <div id="status" class="status">Готово</div>
+    <div id="timer" class="timer">00:00:00</div>
+    <div id="info" class="info"></div>
+
+    <label class="row">
+      Формат файла
+      <select id="format">
+        <option value="s16">WAV 16 бит (компактнее)</option>
+        <option value="f32">WAV 32-bit float (макс. качество)</option>
+      </select>
+    </label>
+
+    <label class="row check">
+      <input type="checkbox" id="gate" checked />
+      Начинать запись только при звуке
+    </label>
+
+    <div class="btns">
+      <button id="start" class="primary">● Начать запись</button>
+      <button id="stop">⏸ Пауза</button>
+    </div>
+    <div class="btns">
+      <button id="save">💾 Сохранить всё в один файл</button>
+      <button id="reset" class="danger">Очистить</button>
+    </div>
+
+    <div id="error" class="error"></div>
+
+    <div class="sep"></div>
+    <div class="sectitle">Аудиофайлы в сети этой вкладки</div>
+    <div id="mediaList"></div>
+    <div id="mediaEmpty" class="info">
+      Пока ничего не поймано. Воспроизведите аудио или стрим — оригинальные файлы и HLS-плейлисты появятся здесь.
+    </div>
+    <div id="mediaError" class="error"></div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
