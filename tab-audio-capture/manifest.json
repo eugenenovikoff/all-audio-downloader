@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Tab Audio Capture",
+  "name": "NEA | Audio Grabber",
   "description": "Захват любого аудио из вкладки (стриминг, HLS, MP3 и др.), склейка в один WAV и скачивание оригинальных аудиофайлов и HLS-потоков из сети.",
   "version": "1.1.0",
   "minimum_chrome_version": "116",
@@ -11,6 +11,6 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Запись звука вкладки"
+    "default_title": "NEA | Audio Grabber"
   }
 }
